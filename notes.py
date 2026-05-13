@@ -102,6 +102,7 @@ def list_notes(filter_tag: str, keyword: str):
 
         if keyword:
             title_display = highlight_text(title_display, keyword)
+            tags_str = highlight_text(tags_str, keyword)
 
         click.echo(f"{note.id[:id_width]:<{id_width}} {title_display:<{title_width}} {tags_str:<15} {format_date(note.updated_at):<12}")
 
@@ -111,7 +112,8 @@ def list_notes(filter_tag: str, keyword: str):
 
 @cli.command()
 @click.argument("note_id")
-def view(note_id: str):
+@click.option("-k", "--keyword", help="高亮显示关键词")
+def view(note_id: str, keyword: str):
     """查看笔记详情"""
     note = db.get(note_id)
 
@@ -119,14 +121,18 @@ def view(note_id: str):
         click.echo(f"❌ 找不到笔记: {note_id}", err=True)
         sys.exit(1)
 
+    title_display = highlight_text(note.title, keyword) if keyword else note.title
+    content_display = highlight_text(note.content, keyword) if keyword else note.content
+    tags_display = highlight_text(", ".join(note.tags), keyword) if keyword else ", ".join(note.tags)
+
     click.echo("\n" + "=" * 60)
-    click.echo(f"📝 标题: {note.title}")
-    click.echo(f"🏷️  标签: {', '.join(note.tags) if note.tags else '(无)'}")
+    click.echo(f"📝 标题: {title_display}")
+    click.echo(f"🏷️  标签: {tags_display if note.tags else '(无)'}")
     click.echo(f"🕐 创建: {format_date(note.created_at)}")
     click.echo(f"📅 更新: {format_date(note.updated_at)}")
     click.echo(f"🔖 ID: {note.id}")
     click.echo("-" * 60)
-    click.echo(note.content if note.content else "(空内容)")
+    click.echo(content_display if note.content else "(空内容)")
     click.echo("=" * 60)
 
 
