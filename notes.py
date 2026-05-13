@@ -231,9 +231,12 @@ def open_editor(note_id: str, save: bool):
         temp_path = tf.name
 
     try:
-        # 打开编辑器
+        # 打开编辑器 (修复命令注入漏洞)
+        import subprocess
+        import shlex
         editor = os.environ.get('EDITOR', 'vim')
-        exit_code = os.system(f'{editor} "{temp_path}"')
+        # 使用 subprocess.run 列表参数，防止 Shell 注入
+        exit_code = subprocess.run(shlex.split(editor) + [temp_path]).returncode
 
         if exit_code != 0:
             click.echo("❌ 编辑器退出失败", err=True)
