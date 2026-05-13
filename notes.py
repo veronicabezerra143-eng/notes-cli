@@ -30,7 +30,7 @@ def format_date(iso_str: str) -> str:
         from datetime import datetime
         dt = datetime.fromisoformat(iso_str)
         return dt.strftime("%Y-%m-%d %H:%M")
-    except:
+    except ValueError:
         return iso_str[:16]
 
 
@@ -155,8 +155,9 @@ def edit(note_id: str, tags: tuple, new_title: str, new_content: str):
         click.echo("请输入笔记内容（输入 EOF 或 Ctrl+D 结束）:")
         try:
             content = click.get_text_stream('stdin').read()
-        except:
+        except (IOError, OSError):
             content = ""
+            click.echo("[WARN] 读取输入失败，内容设为空", err=True)
 
     note.update(
         title=new_title if new_title else None,
@@ -239,8 +240,12 @@ def open_editor(note_id: str, save: bool):
             sys.exit(1)
 
         # 读取修改后的内容
-        with open(temp_path, 'r', encoding='utf-8') as tf:
-            lines = tf.readlines()
+        try:
+            with open(temp_path, 'r', encoding='utf-8') as tf:
+                lines = tf.readlines()
+        except (IOError, OSError) as e:
+            click.echo(f"❌ 读取编辑后文件失败: {e}", err=True)
+            sys.exit(1)
 
         # 解析内容
         new_title = note.title
@@ -268,6 +273,9 @@ def open_editor(note_id: str, save: bool):
             save_db()
             click.echo(f"✅ 笔记已保存: {note.id}")
 
+    except Exception as e:
+        click.echo(f"❌ 编辑过程出错: {e}", err=True)
+        sys.exit(1)
     finally:
         os.unlink(temp_path)
 

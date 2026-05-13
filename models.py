@@ -29,8 +29,22 @@ class Note:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> 'Note':
-        return cls(**data)
+    def from_dict(cls, data: dict) -> Optional['Note']:
+        """从字典创建 Note，数据损坏时返回 None"""
+        try:
+            if not isinstance(data, dict):
+                return None
+            return cls(
+                title=data.get("title", "无标题"),
+                content=data.get("content", ""),
+                tags=data.get("tags", []),
+                id=data.get("id", str(uuid.uuid4())),
+                created_at=data.get("created_at", datetime.now().isoformat()),
+                updated_at=data.get("updated_at", datetime.now().isoformat()),
+            )
+        except (TypeError, ValueError) as e:
+            print(f"[WARN] 笔记数据解析失败: {e}")
+            return None
 
     def matches(self, keyword: str) -> bool:
         """检查笔记是否匹配关键词"""
@@ -56,7 +70,17 @@ class NotesDatabase:
 
     @classmethod
     def from_dict(cls, data: dict) -> 'NotesDatabase':
-        notes = [Note.from_dict(n) for n in data.get("notes", [])]
+        """从字典创建数据库，跳过损坏的笔记"""
+        if not isinstance(data, dict):
+            return cls()
+        raw_notes = data.get("notes", [])
+        notes = []
+        for n in raw_notes:
+            note = Note.from_dict(n)
+            if note is not None:
+                notes.append(note)
+            else:
+                print(f"[WARN] 跳过损坏的笔记数据: {n}")
         return cls(notes=notes, version=data.get("version", 1))
 
     def add(self, note: Note):
@@ -78,17 +102,21 @@ class NotesDatabase:
         return [note for note in self.notes if note.id.startswith(note_id)]
 
     def delete(self, note_id: str) -> bool:
-        # 前缀匹配
-        matches = self.find(note_id)
-        if len(matches) == 1:
-            self.notes.remove(matches[0])
-            return True
-        # 精确匹配
-        for i, note in enumerate(self.notes):
-            if note.id == note_id:
-                self.notes.pop(i)
+        """删除笔记，返回是否成功"""
+        try:
+            # 前缀匹配
+            matches = self.find(note_id)
+            if len(matches) == 1:
+                self.notes.remove(matches[0])
                 return True
-        return False
+            # 精确匹配
+            for i, note in enumerate(self.notes):
+                if note.id == note_id:
+                    self.notes.pop(i)
+                    return True
+            return False
+        except (ValueError, IndexError):
+            return False
 
     def search(self, keyword: str = None, tag: str = None) -> List[Note]:
         results = self.notes
